@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wynncraft — Crafting Ingredient Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Rajdhani:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --bg2: #0f1218;
+    --bg3: #141820;
+    --bg4: #1c2230;
+    --border: #1e2a3a;
+    --border2: #2a3a50;
+    --accent: #c9a84c;
+    --accent2: #e8c76a;
+    --accent-glow: rgba(201,168,76,0.15);
+    --text: #d4cfc4;
+    --text2: #8a8d96;
+    --text3: #4a5060;
+    --t0-bg: #1a1e14; --t0-border: #3a4a20; --t0-text: #a8cc70;
+    --t1-bg: #141a24; --t1-border: #203060; --t1-text: #70aadd;
+    --t2-bg: #1a1220; --t2-border: #4a2060; --t2-text: #cc88ee;
+    --t3-bg: #201218; --t3-border: #602030; --t3-text: #ee8888;
+    --common: #5a9a40;
+    --uncommon: #c0841a;
+    --rare: #c040a0;
+    --font-title: 'Cinzel', serif;
+    --font-body: 'Rajdhani', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background noise + grid */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(201,168,76,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(201,168,76,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 80% 40% at 50% -10%, rgba(201,168,76,0.06) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 60px; }
+
+  /* Header */
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+    position: relative;
+  }
+  header::after {
+    content: '';
+    position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .header-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    opacity: 0.8;
+  }
+
+  h1 {
+    font-family: var(--font-title);
+    font-size: clamp(24px, 4vw, 42px);
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.05em;
+    line-height: 1.1;
+    margin-bottom: 8px;
+    text-shadow: 0 0 60px rgba(201,168,76,0.3);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .header-sub {
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--text2);
+    font-weight: 300;
+    letter-spacing: 0.05em;
+  }
+
+  .header-links {
+    position: absolute; top: 48px; right: 0;
+    display: flex; gap: 12px; align-items: center;
+  }
+
+  .header-link {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text2);
+    text-decoration: none;
+    border: 1px solid var(--border2);
+    padding: 6px 12px;
+    border-radius: 4px;
+    letter-spacing: 0.1em;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .header-link:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-glow); }
+
+  /* Stats strip */
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .stat-item {
+    background: var(--bg2);
+    padding: 16px 20px;
+    transition: background 0.2s;
+  }
+  .stat-item:hover { background: var(--bg3); }
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-family: var(--font-title);
+    font-size: 20px;
+    color: var(--accent2);
+    font-weight: 600;
+  }
+  .stat-sub { font-size: 12px; color: var(--text2); margin-top: 2px; font-weight: 300; }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+
+  .search-wrap {
+    flex: 1; min-width: 200px;
+    position: relative;
+  }
+  .search-wrap::before {
+    content: '⚔';
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--accent); font-size: 13px; pointer-events: none;
+  }
+  input[type=text] {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 9px 12px 9px 34px;
+    outline: none;
+    transition: all 0.2s;
+    font-weight: 400;
+  }
+  input[type=text]:focus { border-color: var(--accent); background: var(--bg3); box-shadow: 0 0 0 3px var(--accent-glow); }
+  input[type=text]::placeholder { color: var(--text3); }
+
+  select {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 9px 12px;
+    outline: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 400;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23c9a84c'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px;
+  }
+  select:focus { border-color: var(--accent); background-color: var(--bg3); }
+  select option { background: var(--bg2); }
+
+  /* Legend */
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 20px; align-items: center;
+    padding: 10px 16px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .legend-title { color: var(--text2); font-weight: 500; letter-spacing: 0.08em; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; }
+  .legend-item { display: flex; align-items: center; gap: 6px; color: var(--text2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-common { background: var(--common); box-shadow: 0 0 6px var(--common); }
+  .dot-uncommon { background: var(--uncommon); box-shadow: 0 0 6px var(--uncommon); }
+  .dot-rare { background: var(--rare); box-shadow: 0 0 6px var(--rare); }
+  .src-pill { font-size: 10px; padding: 1px 7px; border-radius: 99px; font-weight: 500; }
+  .src-mob { background: rgba(80,160,80,0.15); color: #70cc70; border: 1px solid rgba(80,160,80,0.3); }
+  .src-chest { background: rgba(70,130,200,0.15); color: #70aaee; border: 1px solid rgba(70,130,200,0.3); }
+  .src-quest { background: rgba(200,150,60,0.15); color: #e0aa60; border: 1px solid rgba(200,150,60,0.3); }
+  .src-merchant { background: rgba(150,80,200,0.15); color: #cc88ee; border: 1px solid rgba(150,80,200,0.3); }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+
+  table { width: 100%; border-collapse: collapse; min-width: 900px; }
+
+  thead tr {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border2);
+  }
+  th {
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text3);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s;
+  }
+  th:hover { color: var(--accent); }
+  th.sort-active { color: var(--accent); }
+  th .arrow { margin-left: 4px; opacity: 0.6; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg3); }
+  tbody tr.top-row { background: rgba(201,168,76,0.04); }
+  tbody tr.top-row:hover { background: rgba(201,168,76,0.08); }
+
+  td {
+    padding: 12px 14px;
+    vertical-align: middle;
+    font-size: 13px;
+  }
+
+  .rank { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+  .rank-1 { color: var(--accent); font-weight: 500; }
+
+  /* Name cell */
+  .name-cell { min-width: 160px; }
+  .item-name { font-size: 13px; font-weight: 600; color: #e8e4dc; text-decoration: none; letter-spacing: 0.02em; }
+  .item-name:hover { color: var(--accent2); }
+  .wiki-btn {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text3);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 6px;
+    letter-spacing: 0.1em;
+    transition: all 0.15s;
+    vertical-align: middle;
+  }
+  .wiki-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .item-effect { font-size: 11px; color: var(--text3); margin-top: 3px; font-weight: 300; }
+  .best-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    background: rgba(201,168,76,0.15);
+    color: var(--accent);
+    border: 1px solid rgba(201,168,76,0.3);
+    padding: 1px 7px;
+    border-radius: 99px;
+    margin-left: 6px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  /* Tier badge */
+  .tier-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .t0 { background: var(--t0-bg); border: 1px solid var(--t0-border); color: var(--t0-text); }
+  .t1 { background: var(--t1-bg); border: 1px solid var(--t1-border); color: var(--t1-text); }
+  .t2 { background: var(--t2-bg); border: 1px solid var(--t2-border); color: var(--t2-text); }
+  .t3 { background: var(--t3-bg); border: 1px solid var(--t3-border); color: var(--t3-text); }
+
+  /* Prof tags */
+  .prof-tag {
+    display: inline-block;
+    font-size: 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: var(--text2);
+    margin: 1px;
+    white-space: nowrap;
+  }
+
+  /* Price */
+  .price {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent2);
+    white-space: nowrap;
+  }
+  .price.cheap { color: #70dd88; }
+  .price.mid { color: var(--accent2); }
+  .price.exp { color: #ee8888; }
+
+  .qty {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  /* Mob cell */
+  .mob-list { min-width: 200px; }
+  .mob-row { display: flex; align-items: flex-start; gap: 5px; margin: 2px 0; }
+  .mob-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .mob-dot.common { background: var(--common); }
+  .mob-dot.uncommon { background: var(--uncommon); }
+  .mob-dot.rare { background: var(--rare); box-shadow: 0 0 5px var(--rare); }
+  .mob-link { font-size: 11px; color: var(--text); text-decoration: none; }
+  .mob-link:hover { color: var(--accent); }
+  .mob-loc { font-size: 10px; color: var(--text3); margin-left: 3px; }
+  .no-mob { font-size: 11px; color: var(--text3); font-style: italic; }
+
+  /* Sources */
+  .src-cell { display: flex; flex-wrap: wrap; gap: 3px; min-width: 100px; }
+
+  /* Score bar */
+  .score-cell { min-width: 120px; }
+  .bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .bar-bg { flex: 1; height: 4px; background: var(--bg4); border-radius: 2px; }
+  .bar-fill { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #3a8a6a, #c9a84c); transition: width 0.4s ease; }
+  .score-num { font-family: var(--font-mono); font-size: 10px; color: var(--text2); min-width: 30px; }
+
+  /* Footer */
+  .footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--font-mono);
+    letter-spacing: 0.05em;
+    line-height: 1.8;
+    display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between;
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
+  .footer a:hover { text-decoration: underline; }
+
+  /* Result count */
+  .result-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .result-bar strong { color: var(--accent); }
+
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  tbody tr { animation: fadeIn 0.2s ease both; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  @media (max-width: 768px) {
+    .header-links { display: none; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="header-eyebrow">wynncraft · trade market · crafting</div>
+    <h1>Ingredient <span>Market</span> Analyzer</h1>
+    <p class="header-sub">เปรียบเทียบราคา · ความหาง่าย · Mob drop location · คะแนนความคุ้มค่า</p>
+    <div class="header-links">
+      <a href="https://wynnmarket.com" target="_blank" class="header-link">wynnmarket.com ↗</a>
+      <a href="https://wynncraft.wiki.gg/wiki/Crafting_Ingredients" target="_blank" class="header-link">wiki ↗</a>
+    </div>
+  </header>
+
+  <div class="stats-strip" id="statsStrip">
+    <div class="stat-item"><div class="stat-label">total items</div><div class="stat-value" id="statTotal">—</div></div>
+    <div class="stat-item"><div class="stat-label">avg price</div><div class="stat-value" id="statAvg">—</div><div class="stat-sub">emerald blocks</div></div>
+    <div class="stat-item"><div class="stat-label">best value</div><div class="stat-value" id="statBest" style="font-size:14px;font-family:var(--font-body)">—</div></div>
+    <div class="stat-item"><div class="stat-label">cheapest</div><div class="stat-value" id="statCheap" style="font-size:14px;font-family:var(--font-body)">—</div></div>
+    <div class="stat-item"><div class="stat-label">rare mob drops</div><div class="stat-value" id="statRare">—</div></div>
+    <div class="stat-item"><div class="stat-label">tier 3 count</div><div class="stat-value" id="statT3">—</div></div>
+  </div>
+
+  <div class="legend">
+    <span class="legend-title">Spawn</span>
+    <span class="legend-item"><span class="dot dot-common"></span>Common mob</span>
+    <span class="legend-item"><span class="dot dot-uncommon"></span>Uncommon mob</span>
+    <span class="legend-item"><span class="dot dot-rare"></span>Rare mob ❃</span>
+    <span style="margin-left:8px;color:var(--text3);font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.1em">Source</span>
+    <span class="src-pill src-mob">mob</span>
+    <span class="src-pill src-chest">chest</span>
+    <span class="src-pill src-quest">quest</span>
+    <span class="src-pill src-merchant">merchant</span>
+  </div>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <input type="text" id="search" placeholder="ค้นหา ingredient, mob, หรือ location...">
+    </div>
+    <select id="tierFilter">
+      <option value="">ทุก Tier</option>
+      <option value="0">Tier 0</option>
+      <option value="1">Tier 1</option>
+      <option value="2">Tier 2</option>
+      <option value="3">Tier 3</option>
+    </select>
+    <select id="profFilter"><option value="">ทุก Profession</option></select>
+    <select id="spawnFilter">
+      <option value="">ทุก Spawn</option>
+      <option value="common">Common mob</option>
+      <option value="uncommon">Uncommon mob</option>
+      <option value="rare">Rare mob ❃</option>
+      <option value="chest">Loot Chest</option>
+      <option value="quest">Quest</option>
+      <option value="merchant">Merchant</option>
+    </select>
+    <select id="sortBy">
+      <option value="value_score">คุ้มค่าสูงสุด ↓</option>
+      <option value="price_asc">ราคาถูกสุด ↑</option>
+      <option value="price_desc">ราคาแพงสุด ↓</option>
+      <option value="tier_desc">Tier สูงสุด ↓</option>
+      <option value="qty_desc">จำนวนมากสุด ↓</option>
+      <option value="name_asc">ชื่อ A–Z</option>
+    </select>
+  </div>
+
+  <div class="result-bar">
+    <span id="resultCount"></span>
+    <span style="color:var(--text3)">คะแนนคุ้มค่า = (จำนวนตลาด × tier bonus) ÷ ราคา</span>
+  </div>
+
+  <div class="table-wrap">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th data-sort="name_asc">ชื่อ / Effect</th>
+          <th data-sort="tier_desc">Tier</th>
+          <th>Profession</th>
+          <th>Lv.</th>
+          <th data-sort="price_asc">ราคา (EB)</th>
+          <th data-sort="qty_desc">จำนวน</th>
+          <th>Mob drop / แหล่งที่มา</th>
+          <th data-sort="value_score">คะแนนคุ้มค่า</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <footer class="footer">
+    <div>
+      * ราคาและจำนวนเป็นค่าประมาณ — กดชื่อ ingredient เพื่อดูราคา real-time บน
+      <a href="https://wynnmarket.com" target="_blank">wynnmarket.com</a>
+      &nbsp;·&nbsp; [wiki] เปิด
+      <a href="https://wynncraft.wiki.gg" target="_blank">wynncraft.wiki.gg</a>
+    </div>
+    <div style="color:var(--accent);opacity:0.5">wynncraft ingredient analyzer · data approx.</div>
+  </footer>
+</div>
+
+<script>
+const ITEMS = [
+  {name:"Spider Fang",tier:0,profs:["Alchemism","Weaponsmithing"],lv:1,price_eb:10/64,qty:370,
+   mobs:[{n:"Forest Spider",s:"common",loc:"Nivla Woods"},{n:"Young Forest Spider",s:"common",loc:"Nivla Woods"},{n:"Nesting Spider",s:"common",loc:"Nivla Woods"}],
+   src:["mob","chest"],effect:"เพิ่ม Poison เล็กน้อย"},
+
+  {name:"Rotten Flesh",tier:0,profs:["Weaponsmithing","Woodworking"],lv:1,price_eb:3/64,qty:200,
+   mobs:[{n:"Zombie",s:"common",loc:"Emerald Trail"},{n:"Trailside Zombie",s:"common",loc:"Wynn Plains"}],
+   src:["mob","chest","merchant"],effect:"เพิ่ม HP Regen เล็กน้อย"},
+
+  {name:"Piranha Meat I",tier:0,profs:["Cooking"],lv:50,price_eb:(7*64+7)/64,qty:429,
+   mobs:[{n:"Piranha",s:"common",loc:"Dernel Jungle rivers"},{n:"Jungle Piranha",s:"common",loc:"Dernel Jungle"}],
+   src:["mob","chest"],effect:"เพิ่ม HP bonus"},
+
+  {name:"Rye Grains I",tier:0,profs:["Cooking"],lv:50,price_eb:(64+60)/64,qty:583,
+   mobs:[],src:["chest"],effect:"เพิ่ม Duration ของ potion"},
+
+  {name:"Jungle Wood I",tier:0,profs:["Woodworking"],lv:50,price_eb:42/64,qty:496,
+   mobs:[],src:["chest"],effect:"วัสดุ Woodworking พื้นฐาน"},
+
+  {name:"Nether Wart",tier:0,profs:["Alchemism"],lv:10,price_eb:19/64,qty:300,
+   mobs:[{n:"Nether Creature",s:"common",loc:"The Nether (Wynn)"}],
+   src:["mob","chest"],effect:"เพิ่ม Duration ของ spell"},
+
+  {name:"Desert Sand",tier:0,profs:["Cooking","Alchemism"],lv:30,price_eb:32/64,qty:150,
+   mobs:[{n:"Sand Wyrm",s:"common",loc:"Almuj Desert"},{n:"Cactus Creature",s:"common",loc:"Almuj"}],
+   src:["mob","chest"],effect:"เพิ่ม Water defence เล็กน้อย"},
+
+  {name:"Turtle Shell",tier:0,profs:["Armouring"],lv:30,price_eb:3,qty:80,
+   mobs:[{n:"Astrochelys",s:"common",loc:"Corkus Island"},{n:"Astrochelys Manis",s:"uncommon",loc:"Corkus Island"}],
+   src:["mob","chest"],effect:"เพิ่ม Defence + Thorns"},
+
+  {name:"Strong Flesh",tier:1,profs:["Weaponsmithing","Woodworking","Armouring","Tailoring"],lv:5,price_eb:1,qty:90,
+   mobs:[{n:"Mage Zombie",s:"common",loc:"Wynn Plains"},{n:"Strong Zombie",s:"common",loc:"Wynn Plains"},{n:"Zombie Archer (Lv.4)",s:"common",loc:"Emerald Trail"}],
+   src:["mob","chest"],effect:"เพิ่ม Melee damage % + raw"},
+
+  {name:"Mushroom Spore",tier:1,profs:["Cooking","Alchemism"],lv:15,price_eb:1,qty:90,
+   mobs:[{n:"Mushroom",s:"common",loc:"Piglet's Farm / Twain"},{n:"Shroom",s:"common",loc:"Jungle areas"}],
+   src:["mob","chest"],effect:"เพิ่ม HP Regen"},
+
+  {name:"Drowned Kelp",tier:1,profs:["Cooking"],lv:25,price_eb:1.5,qty:70,
+   mobs:[{n:"Sea Creature",s:"common",loc:"Coastal areas"},{n:"Seaweed Monster",s:"common",loc:"Ocean zones"}],
+   src:["mob","chest"],effect:"เพิ่ม Water defence"},
+
+  {name:"Magma Cream",tier:1,profs:["Alchemism"],lv:25,price_eb:2.5,qty:55,
+   mobs:[{n:"Magma Slime",s:"common",loc:"Llevigar Mines / Molten Heights"}],
+   src:["mob","chest"],effect:"เพิ่ม Fire damage"},
+
+  {name:"Boar Tusk",tier:1,profs:["Weaponsmithing","Woodworking"],lv:20,price_eb:2,qty:60,
+   mobs:[{n:"Boar",s:"common",loc:"Wynn Plains / Savannah"},{n:"Wild Boar",s:"common",loc:"Ragni outskirts"}],
+   src:["mob","chest"],effect:"เพิ่ม Earth damage"},
+
+  {name:"Firefly Dust",tier:1,profs:["Alchemism"],lv:35,price_eb:3.5,qty:45,
+   mobs:[{n:"Firefly",s:"uncommon",loc:"Nesaak Forest (กลางคืน)"},{n:"❃ Radiant Firefly",s:"rare",loc:"Nesaak Forest"}],
+   src:["mob"],effect:"เพิ่ม Thunder damage + walk speed"},
+
+  {name:"Alligator Skin",tier:1,profs:["Armouring","Tailoring"],lv:50,price_eb:4,qty:35,
+   mobs:[{n:"Alligator",s:"common",loc:"Dernel Jungle swamp"},{n:"Swamp Alligator",s:"common",loc:"Dernel Jungle"}],
+   src:["mob","chest"],effect:"เพิ่ม Earth + Water defence"},
+
+  {name:"Golden Tooth",tier:1,profs:["Weaponsmithing"],lv:30,price_eb:4.5,qty:40,
+   mobs:[{n:"Gold Skeleton",s:"uncommon",loc:"Almuj / Canyon"},{n:"❃ Ancient Skeleton",s:"rare",loc:"Canyon of the Lost"}],
+   src:["mob"],effect:"เพิ่ม Air damage + attack speed"},
+
+  {name:"Anglerfish Fin",tier:1,profs:["Cooking"],lv:45,price_eb:6,qty:30,
+   mobs:[{n:"Anglerfish",s:"uncommon",loc:"Dark Waters / Selchar"},{n:"Deep Anglerfish",s:"uncommon",loc:"Ocean zones"}],
+   src:["mob","chest"],effect:"เพิ่ม HP bonus + loot bonus"},
+
+  {name:"Pearl Fragment",tier:2,profs:["Jeweling"],lv:55,price_eb:12,qty:28,
+   mobs:[{n:"Pearl Oyster",s:"uncommon",loc:"Selchar / Icy Islands"},{n:"❃ Giant Pearl Oyster",s:"rare",loc:"Selchar sea"}],
+   src:["mob","chest"],effect:"เพิ่ม Loot Quality"},
+
+  {name:"Icy Breath",tier:2,profs:["Weaponsmithing","Woodworking"],lv:60,price_eb:16,qty:22,
+   mobs:[{n:"Ice Wyrm",s:"uncommon",loc:"Nesaak / Tundra"},{n:"❃ Glacial Wyrm",s:"rare",loc:"Ice Barrows area"}],
+   src:["mob"],effect:"เพิ่ม Water damage + slow"},
+
+  {name:"Refined Sapphire",tier:2,profs:["Jeweling"],lv:40,price_eb:10,qty:25,
+   mobs:[{n:"❃ Sapphire Golem",s:"rare",loc:"Llevigar Mines"},{n:"Crystal Creature",s:"uncommon",loc:"Mine areas"}],
+   src:["mob","chest"],effect:"เพิ่ม Thunder + Air stats"},
+
+  {name:"Scorpion Stinger",tier:2,profs:["Weaponsmithing"],lv:55,price_eb:18,qty:12,
+   mobs:[{n:"Scorpion",s:"uncommon",loc:"Almuj Desert"},{n:"❃ Giant Scorpion",s:"rare",loc:"Desert canyon"}],
+   src:["mob"],effect:"เพิ่ม Poison + Earth damage"},
+
+  {name:"Fairy Dust",tier:2,profs:["Alchemism","Tailoring"],lv:65,price_eb:20,qty:18,
+   mobs:[{n:"❃ Twisted Fairy",s:"rare",loc:"Olux Swamp"},{n:"Swamp Fairy",s:"uncommon",loc:"Olux"}],
+   src:["mob"],effect:"เพิ่ม Walk Speed + XP Bonus"},
+
+  {name:"Ancient Coins",tier:2,profs:["Weaponsmithing","Armouring","Tailoring","Woodworking"],lv:70,price_eb:25,qty:15,
+   mobs:[{n:"❃ Ancient Resurrected Orc",s:"rare",loc:"Letvus Airbase"},{n:"Ancient Warrior",s:"uncommon",loc:"Gylia Plains"}],
+   src:["mob","quest"],effect:"เพิ่ม All damage types เล็กน้อย"},
+
+  {name:"Obsidian Shard",tier:2,profs:["Weaponsmithing","Armouring"],lv:75,price_eb:22,qty:14,
+   mobs:[{n:"Lava Golem",s:"uncommon",loc:"Molten Heights"},{n:"❃ Obsidian Knight",s:"rare",loc:"Molten Heights"}],
+   src:["mob"],effect:"เพิ่ม Fire damage + defense"},
+
+  {name:"Refined Amethyst",tier:2,profs:["Jeweling"],lv:60,price_eb:15,qty:20,
+   mobs:[{n:"❃ Amethyst Golem",s:"rare",loc:"Gylia Plains mines"},{n:"Crystal Spider",s:"uncommon",loc:"Cave areas"}],
+   src:["mob","chest"],effect:"เพิ่ม Earth + Water stats"},
+
+  {name:"Wraith Talon",tier:3,profs:["Weaponsmithing"],lv:85,price_eb:90,qty:6,
+   mobs:[{n:"❃ Wraith",s:"rare",loc:"Eltom / Silent Expanse"},{n:"Ghost Wraith",s:"rare",loc:"Dark areas Lv85+"}],
+   src:["mob"],effect:"เพิ่ม Shadow damage + raw melee"},
+
+  {name:"Molten Core",tier:3,profs:["Armouring","Weaponsmithing"],lv:80,price_eb:100,qty:4,
+   mobs:[{n:"❃ Molten Fleshmass",s:"rare",loc:"Molten Heights Lv80+"},{n:"Lava Titan",s:"rare",loc:"Molten Heights boss"}],
+   src:["mob"],effect:"เพิ่ม Fire damage มาก + defense"},
+
+  {name:"Vilified Soul",tier:3,profs:["Alchemism"],lv:90,price_eb:80,qty:5,
+   mobs:[{n:"❃ Vilified Spirit",s:"rare",loc:"Silent Expanse"},{n:"Dark Soul",s:"rare",loc:"Lv90+ Silent Expanse"}],
+   src:["mob"],effect:"เพิ่ม Spell damage % + mana regen"},
+
+  {name:"Crystalline",tier:3,profs:["Jeweling"],lv:100,price_eb:120,qty:3,
+   mobs:[{n:"❃ Crystal Entity",s:"rare",loc:"Sky Islands / Fruma"},{n:"Crystal Golem",s:"rare",loc:"Lv100+ areas"}],
+   src:["mob"],effect:"เพิ่ม All element stats มาก"},
+
+  {name:"Shadow Essence",tier:3,profs:["Tailoring"],lv:95,price_eb:150,qty:2,
+   mobs:[{n:"❃ Shadow Assassin",s:"rare",loc:"Silent Expanse Lv95+"},{n:"Void Shadow",s:"rare",loc:"Fruma areas"}],
+   src:["mob"],effect:"เพิ่ม Walk Speed + Steal"},
+];
+
+function vs(i){
+  if(!i.price_eb||i.price_eb<=0)return 0;
+  return ((i.qty||1)*[1,1.5,2.5,4][i.tier])/i.price_eb;
+}
+ITEMS.forEach(i=>i.vs=vs(i));
+
+const profs=new Set();
+ITEMS.forEach(i=>i.profs.forEach(p=>profs.add(p)));
+const profSel=document.getElementById('profFilter');
+[...profs].sort().forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;profSel.appendChild(o);});
+
+['search','tierFilter','profFilter','spawnFilter','sortBy'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',render);
+  document.getElementById(id).addEventListener('change',render);
+});
+
+document.querySelectorAll('th[data-sort]').forEach(th=>{
+  th.addEventListener('click',()=>{
+    document.getElementById('sortBy').value=th.dataset.sort;
+    render();
+  });
+});
+
+function slugWiki(n){return n.replace(/ /g,'_').replace(/[❃]/g,'').trim()}
+function slugMarket(n){return encodeURIComponent(n)}
+
+function priceClass(p){
+  if(p<=2)return'cheap';
+  if(p<=25)return'mid';
+  return'exp';
+}
+
+function srcBadge(s){
+  const m={mob:'src-mob',chest:'src-chest',quest:'src-quest',merchant:'src-merchant'};
+  return`<span class="src-pill ${m[s]||''}">${s}</span>`;
+}
+
+function render(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const tier=document.getElementById('tierFilter').value;
+  const prof=document.getElementById('profFilter').value;
+  const spf=document.getElementById('spawnFilter').value;
+  const sort=document.getElementById('sortBy').value;
+
+  let items=ITEMS.filter(i=>{
+    if(q&&!i.name.toLowerCase().includes(q)&&!i.mobs.some(m=>m.n.toLowerCase().includes(q)||m.loc.toLowerCase().includes(q)))return false;
+    if(tier!==''&&String(i.tier)!==tier)return false;
+    if(prof&&!i.profs.includes(prof))return false;
+    if(spf){
+      if((spf==='common'||spf==='uncommon'||spf==='rare')&&!i.mobs.some(m=>m.s===spf))return false;
+      if((spf==='chest'||spf==='quest'||spf==='merchant')&&!i.src.includes(spf))return false;
+    }
+    return true;
+  });
+
+  const sortFns={
+    value_score:(a,b)=>b.vs-a.vs,
+    price_asc:(a,b)=>(a.price_eb||9999)-(b.price_eb||9999),
+    price_desc:(a,b)=>(b.price_eb||0)-(a.price_eb||0),
+    tier_desc:(a,b)=>b.tier-a.tier,
+    qty_desc:(a,b)=>(b.qty||0)-(a.qty||0),
+    name_asc:(a,b)=>a.name.localeCompare(b.name),
+  };
+  items.sort(sortFns[sort]||sortFns.value_score);
+
+  const localMax=items.length?Math.max(...items.map(i=>i.vs))||1:1;
+  const top1=sort==='value_score'&&items.length?items[0].name:'';
+
+  document.getElementById('tbody').innerHTML=items.map((item,idx)=>{
+    const isTop=item.name===top1;
+    const bw=Math.round((item.vs/localMax)*100);
+    const profTags=item.profs.map(p=>`<span class="prof-tag">${p}</span>`).join('');
+    const srcHtml=item.src.map(srcBadge).join('');
+    const mobHtml=item.mobs.length?item.mobs.map(m=>
+      `<div class="mob-row"><span class="mob-dot ${m.s}"></span>
+       <div><a href="https://wynncraft.wiki.gg/wiki/${slugWiki(m.n)}" class="mob-link" target="_blank">${m.n}</a>
+       <span class="mob-loc">— ${m.loc}</span></div></div>`
+    ).join(''):`<span class="no-mob">Loot Chest / Quest</span>`;
+
+    return`<tr class="${isTop?'top-row':''}">
+      <td><span class="rank${idx===0&&isTop?' rank-1':''}">${idx+1}</span></td>
+      <td class="name-cell">
+        <div><a href="https://wynnmarket.com/items/${slugMarket(item.name)}" class="item-name" target="_blank">${item.name}</a>${isTop?'<span class="best-badge">★ Best</span>':''}
+        <a href="https://wynncraft.fandom.com/wiki/${slugWiki(item.name)}" class="wiki-btn" target="_blank">wiki</a></div>
+        <div class="item-effect">${item.effect||''}</div>
+      </td>
+      <td><span class="tier-badge t${item.tier}">T${item.tier}</span></td>
+      <td>${profTags}</td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:var(--text2)">${item.lv||'—'}</td>
+      <td><span class="price ${priceClass(item.price_eb)}">${item.price_eb>0?item.price_eb.toFixed(2)+' EB':'?'}</span></td>
+      <td><span class="qty">${item.qty?item.qty.toLocaleString():'?'}</span></td>
+      <td class="mob-list">${mobHtml}<div style="margin-top:4px">${srcHtml}</div></td>
+      <td class="score-cell"><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${bw}%"></div></div><span class="score-num">${item.vs.toFixed(1)}</span></div></td>
+    </tr>`;
+  }).join('');
+
+  // Stats
+  document.getElementById('resultCount').innerHTML=`แสดง <strong>${items.length}</strong> จาก <strong>${ITEMS.length}</strong> รายการ`;
+  const priced=items.filter(i=>i.price_eb>0);
+  const avg=priced.length?priced.reduce((s,i)=>s+i.price_eb,0)/priced.length:0;
+  const best=[...items].sort((a,b)=>b.vs-a.vs)[0];
+  const cheap=[...priced].sort((a,b)=>a.price_eb-b.price_eb)[0];
+  document.getElementById('statTotal').textContent=items.length;
+  document.getElementById('statAvg').textContent=avg?avg.toFixed(1)+'—';
+  document.getElementById('statBest').textContent=best?.name||'—';
+  document.getElementById('statCheap').textContent=cheap?.name||'—';
+  document.getElementById('statRare').textContent=items.filter(i=>i.mobs.some(m=>m.s==='rare')).length;
+  document.getElementById('statT3').textContent=items.filter(i=>i.tier===3).length;
+}
+
+render();
+</script>
+</body>
+</html>
